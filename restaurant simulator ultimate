@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Take A Brainrot — Upgraded</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  :root{
+    --bg-a:#050816; --bg-b:#071326;
+    --panel: rgba(255,255,255,0.04);
+    --glass: rgba(255,255,255,0.03);
+    --accent:#57f3c7;
+    --ui-ease: cubic-bezier(.2,.9,.3,1);
+    --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  *{box-sizing:border-box;font-family:var(--font);}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg-a),var(--bg-b));color:#eaf8f2;overflow:hidden}
+  #app{position:relative;height:100vh;width:100vw;display:flex;flex-direction:column;align-items:stretch}
+  header{height:64px;padding:10px 18px;display:flex;align-items:center;justify-content:space-between;backdrop-filter: blur(6px);background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-bottom:1px solid rgba(255,255,255,0.03)}
+  header .left {display:flex;gap:12px;align-items:center}
+  h1{font-size:18px;margin:0;letter-spacing:0.6px}
+  .top-controls{display:flex;gap:8px;align-items:center}
+  .btn{appearance:none;border:0;padding:8px 12px;border-radius:10px;background:linear-gradient(90deg,#ffffff11,#ffffff06);color:#eaf8f2;font-weight:700;cursor:pointer;transition:transform .16s var(--ui-ease), background .16s}
+  .btn:hover{transform:translateY(-3px);background:linear-gradient(90deg,#ffffff18,#ffffff08)}
+  .small{font-size:12px;color:#cfeff1;opacity:0.95}
+  .main{flex:1;display:flex;gap:16px;padding:18px;align-items:flex-start}
+  /* left stage */
+  #stage{flex:1;min-width:720px;background:linear-gradient(180deg,#04101a22,#04101a00);border-radius:12px;padding:12px;position:relative;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,0.55)}
+  canvas#game{width:100%;height:640px;border-radius:8px;display:block;background:linear-gradient(180deg,#06131b,#03121a)}
+  /* right UI */
+  #ui{width:360px;display:flex;flex-direction:column;gap:12px}
+  .panel{background:var(--panel);border-radius:10px;padding:12px;backdrop-filter: blur(4px);transition:transform .32s var(--ui-ease), opacity .32s var(--ui-ease)}
+  .panel.hidden{transform:translateY(8px);opacity:0.6}
+  .shop-row{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;background:linear-gradient(180deg,#ffffff06,#00000005);margin-bottom:8px}
+  /* Intro overlay */
+  #intro{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;z-index:30;pointer-events:auto;}
+  .intro-card{width:720px;max-width:92vw;padding:28px;border-radius:14px;background:linear-gradient(180deg,rgba(0,0,0,0.35),rgba(0,0,0,0.22));box-shadow:0 30px 60px rgba(0,0,0,0.6);text-align:center;backdrop-filter: blur(6px)}
+  .logo{font-weight:900;font-size:34px;letter-spacing:1px;margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:12px}
+  .logo .knife{width:56px;height:56px;border-radius:8px;background:linear-gradient(90deg,#ffd24a,#ff7a45);box-shadow:0 8px 22px rgba(255,122,69,0.18);transform:rotate(12deg);display:inline-block}
+  .intro-sub{opacity:0.9;margin-bottom:14px}
+  .startBtn{padding:12px 18px;border-radius:12px;background:linear-gradient(90deg,var(--accent),#88f4d6);color:#032;font-weight:800;border:0;cursor:pointer;box-shadow:0 10px 30px rgba(87,243,199,0.14);transform-origin:center;animation:pulse 1.9s infinite}
+  @keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.04)}100%{transform:scale(1)}}
+  /* transition to game */
+  .fadeOut{animation:fadeOut .6s forwards}
+  @keyframes fadeOut{to{opacity:0;transform:translateY(-10px)}}
+  /* popup */
+  .popup{position:fixed;right:20px;bottom:20px;background:linear-gradient(180deg,#07131a,#04202a);padding:12px;border-radius:10px;box-shadow:0 18px 40px rgba(0,0,0,0.6);color:#dfffe9;z-index:100}
+  /* small HUD */
+  #hud{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .hud-left{display:flex;gap:12px;align-items:center}
+  .meter{padding:6px 8px;border-radius:8px;background:#00000022}
+  /* modal blur */
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.45);backdrop-filter: blur(6px);display:flex;align-items:center;justify-content:center;z-index:80}
+  .modal{background:linear-gradient(180deg,#071827,#03202a);padding:16px;border-radius:12px;width:480px;max-width:92vw}
+  /* particle layer absolute */
+  #particles{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:20}
+  /* rarity glow helper */
+  .glow{filter:drop-shadow(0 0 8px rgba(255,255,255,0.06));}
+  /* responsive tweaks */
+  @media (max-width:1100px){ .main{padding:12px} #stage{min-width:540px} #ui{width:320px} .intro-card{width:92vw} canvas#game{height:520px} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="left">
+      <h1>Take A Brainrot</h1>
+      <div class="small" style="margin-left:8px;opacity:0.9">Ultimate — upgraded</div>
+    </div>
+    <div class="top-controls">
+      <div id="moneyDisplay" class="meter small">Robo: 0</div>
+      <button class="btn" id="openShopBtn">Shop</button>
+      <button class="btn" id="openRebirthBtn">Rebirth</button>
+      <button class="btn" id="openPrivateBtn">Private</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div id="stage">
+      <!-- particle canvas sits on top to make effects -->
+      <canvas id="particles"></canvas>
+      <div id="hud" style="position:relative;z-index:6">
+        <div class="hud-left">
+          <div class="meter small">Player: <strong id="playerName">You</strong></div>
+          <div class="meter small">Level: <span id="playerLevel">1</span></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div class="meter small">Inventory: <span id="invCount">0</span></div>
+          <div class="meter small">XP: <span id="xp">0</span></div>
+        </div>
+      </div>
+
+      <canvas id="game"></canvas>
+
+      <!-- Intro GUI -->
+      <div id="intro">
+        <div class="intro-card" id="introCard" role="dialog" aria-label="Intro">
+          <div class="logo">
+            <div class="knife" aria-hidden="true"></div>
+            <div style="text-align:left">
+              <div style="font-size:22px">Take A Brainrot</div>
+              <div style="font-size:12px;opacity:0.9">Collect, protect, and steal — the arena awaits</div>
+            </div>
+          </div>
+          <p class="intro-sub">Spawns come from the neon track behind the black wall. Rarities glow. Steal from bots or protect your base.</p>
+          <div style="display:flex;gap:12px;justify-content:center">
+            <button class="startBtn" id="startBtn">Start</button>
+            <button class="btn" id="howBtn">How to play</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="ui">
+      <div class="panel" id="shopPanel">
+        <strong>Shop</strong>
+        <div class="small">Buy boosts & items with Robo</div>
+        <div id="shopItems" style="margin-top:10px"></div>
+      </div>
+
+      <div class="panel" id="rebirthPanel">
+        <strong>Rebirth</strong>
+        <div class="small">Reset progress for permanent multipliers</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn" id="rebirthBtn">Rebirth (1,000,000 Robo)</button>
+          <div class="small" id="rebirthCount">Rebirths: 0</div>
+        </div>
+      </div>
+
+      <div class="panel" id="privatePanel">
+        <strong>Private Server</strong>
+        <div class="small">Toggle UI-only private server mode</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn" id="privateToggleBtn">Make Private</button>
+          <div class="small" id="psMode">Public</div>
+        </div>
+      </div>
+
+      <div class="panel" id="adminWrapper">
+        <strong>Admin</strong>
+        <div class="small">Unlock admin tools: 10,000,000 Robo</div>
+        <button class="btn" id="buyAdminBtn">Purchase Admin</button>
+        <div id="adminPanel" style="margin-top:8px;display:none">
+          <div class="small">Admin controls</div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn" id="spawnFaster">Spawn Faster</button>
+            <button class="btn" id="spawnSlower">Spawn Slower</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal container (for shop, etc) -->
+<div id="modalRoot"></div>
+
+<script>
+/* Upgraded Take A Brainrot - Single file playable prototype with effects
+   - Intro animation & GUI
+   - Particle spawn effect
+   - Rarity glows and floating text on pickup
+   - UI modal for Shop, Rebirth, Admin
+   - Bots simulate other players
+   - All original assets; replaceable
+*/
+
+/* -------------------- Config -------------------- */
+const CONFIG = {
+  canvasW: 1200, canvasH: 640,
+  spawnInterval: 1800,
+  botCount: 3,
+  adminCost: 10_000_000
+};
+
+const RARITIES = [
+  {id:'common', name:'Common', color:'#39e27b', mul:1, glow:'rgba(57,226,123,0.38)'},
+  {id:'rare', name:'Rare', color:'#2b9af6', mul:2, glow:'rgba(43,154,246,0.36)'},
+  {id:'legendary', name:'Legendary', color:'#ffd24a', mul:4, glow:'rgba(255,210,74,0.38)'},
+  {id:'mythic', name:'Mythic', color:'#ff4b4b', mul:8, glow:'rgba(255,75,75,0.4)'},
+  {id:'secret', name:'Secret', color:'#000000', mul:16, glow:'rgba(255,255,255,0.75)'},
+  {id:'BEST', name:'BEST', color:'#ffb84d', mul:64, glow:'rgba(255,150,30,0.6)'}
+];
+
+/* -------------------- State -------------------- */
+const state = {
+  player: {x:140,y:420,name:'You',inventory:[],money:0,rebirths:0,level:1},
+  bots: [],
+  brainrots: [],
+  bases: [],
+  spawnRate: CONFIG.spawnInterval,
+  adminUnlocked:false,
+  privateMode:false
+};
+
+/* -------------------- Canvas setup -------------------- */
+const stage = document.getElementById('stage');
+const gameCanvas = document.getElementById('game');
+const g = gameCanvas.getContext('2d');
+gameCanvas.width = CONFIG.canvasW;
+gameCanvas.height = CONFIG.canvasH;
+
+const partCanvas = document.getElementById('particles');
+partCanvas.width = stage.clientWidth;
+partCanvas.height = stage.clientHeight;
+const pctx = partCanvas.getContext('2d');
+
+/* keep particle canvas sized with stage */
+window.addEventListener('resize', ()=>{
+  partCanvas.width = stage.clientWidth;
+  partCanvas.height = stage.clientHeight;
+});
+
+/* -------------------- Track & spawn area visuals -------------------- */
+const track = { x: 420, y: 38, w: 520, h: 48, stripes: ['#ff4b4b','#2b8af6','#39e27b'] };
+const blackWall = { x: 420, y: 98, w: 520, h: 34 };
+
+/* -------------------- Bases & bots -------------------- */
+function makeBase(x,y,name){ return {x,y,w:140,h:92,name,stored:[]}; }
+state.bases.push(makeBase(36,96,state.player.name));
+for(let i=0;i<CONFIG.botCount;i++) state.bases.push(makeBase(860,56 + i*140,'Bot'+(i+1)));
+
+for(let i=0;i<CONFIG.botCount;i++){
+  state.bots.push({id:'bot'+i,x:820+Math.random()*80,y:110 + i*140,name:'Bot'+(i+1),inventory:[],vx:(Math.random()*40-20),vy:(Math.random()*40-20)});
+}
+
+/* -------------------- Particles system -------------------- */
+let particles = [];
+function spawnParticles(x,y,color,amount=18){
+  for(let i=0;i<amount;i++){
+    particles.push({
+      x, y,
+      vx: (Math.random()-0.5)*4,
+      vy: (Math.random()-1.5)*4,
+      r: Math.random()*3+1,
+      life: 500 + Math.random()*700,
+      c: color,
+      t: Date.now()
+    });
+  }
+}
+function drawParticles(dt){
+  pctx.clearRect(0,0,partCanvas.width,partCanvas.height);
+  const now = Date.now();
+  particles = particles.filter(p => now - p.t < p.life);
+  for(const p of particles){
+    const age = (now - p.t) / p.life;
+    p.x += p.vx * (dt/16);
+    p.y += p.vy * (dt/16);
+    pctx.globalAlpha = 1 - age;
+    pctx.fillStyle = p.c;
+    pctx.beginPath(); pctx.arc(p.x, p.y, p.r*(1-age), 0, Math.PI*2); pctx.fill();
+  }
+  pctx.globalAlpha = 1;
+}
+
+/* -------------------- Floating text (pickup/deliver) -------------------- */
+let floaters = [];
+function floatText(x,y,text,color='#bff',life=1200){
+  const f = {x,y,text,color,life,t:Date.now()};
+  floaters.push(f); setTimeout(()=>{ floaters = floaters.filter(o=>o!==f); }, life);
+}
+function drawFloaters(){
+  g.save();
+  g.font = '14px Inter, sans-serif';
+  for(const f of floaters){
+    const age = (Date.now()-f.t)/f.life;
+    g.globalAlpha = 1-age;
+    g.fillStyle = f.color;
+    g.fillText(f.text, f.x, f.y - age*40);
+  }
+  g.restore();
+  g.globalAlpha = 1;
+}
+
+/* -------------------- Brainrot spawn & behavior -------------------- */
+let brID = 1;
+function spawnBrainrot(){
+  // spawn along track x range, y near blackWall
+  const x = track.x + Math.random()*track.w;
+  const y = blackWall.y + 6 + Math.random()*(blackWall.h - 12);
+  // weighted rarity
+  const r = Math.random();
+  let rarity;
+  if(r < 0.56) rarity = RARITIES[0];
+  else if(r < 0.80) rarity = RARITIES[1];
+  else if(r < 0.92) rarity = RARITIES[2];
+  else if(r < 0.98) rarity = RARITIES[3];
+  else if(r < 0.995) rarity = RARITIES[4];
+  else rarity = RARITIES[5];
+
+  const br = {
+    id: 'br' + (brID++),
+    x, y,
+    vx: (Math.random()-0.5)*0.6,
+    vy: (Math.random()-0.5)*0.4,
+    r: rarity.mul > 8 ? 16 : 10 + (rarity.mul/2),
+    rarity,
+    owner: null,
+    t: Date.now()
+  };
+  state.brainrots.push(br);
+  // particle flash
+  spawnParticles(x - 0, y - 6, rarity.glow || rarity.color, 26);
+  // small flash overlay
+  flashScreen(rarity.glow || rarity.color);
+}
+
+/* quick screen flash effect on spawn */
+let flash = {a:0,color:'rgba(255,255,255,0.06)',t:0,d:0};
+function flashScreen(color){
+  flash = {a:0.9, color: color, t: Date.now(), d: 420};
+}
+
+/* -------------------- Draw loop -------------------- */
+function draw(dt){
+  // background
+  g.clearRect(0,0,gameCanvas.width, gameCanvas.height);
+  // subtle gradient floor
+  const grd = g.createLinearGradient(0,0,0,gameCanvas.height);
+  grd.addColorStop(0,'#04121a'); grd.addColorStop(1,'#03121a');
+  g.fillStyle = grd; g.fillRect(0,0,gameCanvas.width, gameCanvas.height);
+
+  // track stripes animated
+  const stripeW = track.w / 3;
+  const tshift = Math.sin(Date.now()/900)*6;
+  g.fillStyle = track.stripes[0]; g.fillRect(track.x + tshift, track.y, stripeW, track.h);
+  g.fillStyle = track.stripes[1]; g.fillRect(track.x + stripeW + tshift*0.4, track.y, stripeW, track.h);
+  g.fillStyle = track.stripes[2]; g.fillRect(track.x + 2*stripeW - tshift*0.2, track.y, stripeW, track.h);
+
+  // black wall (concrete) with subtle sheen
+  g.fillStyle = '#0b0b0b';
+  g.fillRect(blackWall.x, blackWall.y, blackWall.w, blackWall.h);
+  g.strokeStyle = '#111';
+  g.strokeRect(blackWall.x, blackWall.y, blackWall.w, blackWall.h);
+
+  // bases
+  for(const base of state.bases){
+    g.fillStyle = '#071a26';
+    g.fillRect(base.x, base.y, base.w, base.h);
+    g.strokeStyle = 'rgba(255,255,255,0.04)';
+    g.strokeRect(base.x, base.y, base.w, base.h);
+    g.fillStyle = '#eaf8f2';
+    g.font = '14px Inter, sans-serif';
+    g.fillText(base.name, base.x + 8, base.y - 8);
+    g.fillStyle = '#bfe'; g.font='12px Inter, sans-serif';
+    g.fillText('Stored: '+base.stored.length, base.x + 8, base.y + base.h + 16);
+  }
+
+  // brainrots draw with glow
+  for(const br of state.brainrots){
+    // bob
+    const bob = Math.sin((Date.now()/300) + (br.t%1000)/10) * 3;
+    const x = br.x, y = br.y + bob;
+    // glow
+    g.save();
+    if(br.rarity.id === 'secret'){
+      // black core with white stripe
+      g.beginPath(); g.arc(x,y,br.r,0,Math.PI*2); g.fillStyle='#020202'; g.fill();
+      g.fillStyle='#fff'; g.fillRect(x - br.r/2, y - 2, br.r, 4);
+    } else if(br.rarity.id === 'BEST'){
+      const ggrad = g.createLinearGradient(x-br.r,y-br.r,x+br.r,y+br.r);
+      ggrad.addColorStop(0,'#ffb84d'); ggrad.addColorStop(1,'#ff6a00');
+      g.fillStyle = ggrad; g.beginPath(); g.arc(x,y,br.r,0,Math.PI*2); g.fill();
+    } else {
+      g.fillStyle = br.rarity.color; g.beginPath(); g.arc(x,y,br.r,0,Math.PI*2); g.fill();
+    }
+    // outer glow
+    g.shadowColor = br.rarity.glow || br.rarity.color;
+    g.shadowBlur = 18;
+    g.fill();
+    g.shadowBlur = 0;
+    g.restore();
+    // owner initial
+    if(br.owner){
+      g.fillStyle = '#fff'; g.font = '11px Inter, sans-serif'; g.fillText(br.owner[0].toUpperCase(), x - 5, y - br.r - 8);
+    }
+  }
+
+  // bots
+  for(const b of state.bots){
+    g.fillStyle = '#d0d0d0';
+    g.beginPath(); g.arc(b.x, b.y, 12, 0, Math.PI*2); g.fill();
+    g.fillStyle = '#000'; g.font='12px Inter, sans-serif'; g.fillText(b.name, b.x - 22, b.y - 18);
+  }
+
+  // player
+  g.fillStyle = '#90e0ef';
+  g.beginPath(); g.arc(state.player.x, state.player.y, 16, 0, Math.PI*2); g.fill();
+  g.fillStyle = '#022'; g.font='12px Inter, sans-serif'; g.fillText(state.player.name, state.player.x - 22, state.player.y - 22);
+
+  // floating text
+  drawFloaters();
+
+  // screen flash
+  if(flash && flash.a > 0){
+    const elapsed = Date.now() - flash.t;
+    const f = 1 - elapsed / flash.d;
+    if(f > 0){
+      g.fillStyle = flash.color; g.globalAlpha = f*0.12; g.fillRect(0,0,gameCanvas.width,gameCanvas.height); g.globalAlpha = 1;
+    } else flash.a = 0;
+  }
+}
+
+/* -------------------- Physics & AI -------------------- */
+function clamp(obj){
+  if(obj.x < 10) obj.x = 10;
+  if(obj.x > gameCanvas.width - 10) obj.x = gameCanvas.width - 10;
+  if(obj.y < 10) obj.y = 10;
+  if(obj.y > gameCanvas.height - 10) obj.y = gameCanvas.height - 10;
+}
+function updateBots(dt){
+  for(const b of state.bots){
+    const bi = state.bots.indexOf(b);
+    const base = state.bases[bi+1];
+    // deliver if carrying
+    if(b.inventory && b.inventory.length > 0){
+      const tx = base.x + base.w/2, ty = base.y + base.h/2;
+      moveTowards(b, tx, ty, 40 * dt);
+      if(dist(b.x,b.y,tx,ty) < 18){
+        for(const br of b.inventory){ base.stored.push(br); br.owner = b.name; }
+        b.inventory = [];
+      }
+    } else {
+      const target = findNearestBrainrot(b.x,b.y,300);
+      if(target){
+        moveTowards(b,target.x,target.y,60*dt);
+        if(dist(b.x,b.y,target.x,target.y) < target.r + 8){
+          b.inventory.push(target);
+          const idx = state.brainrots.indexOf(target);
+          if(idx !== -1) state.brainrots.splice(idx,1);
+        }
+      } else {
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if(Math.random() < 0.01){ b.vx = Math.random()*80-40; b.vy = Math.random()*80-40; }
+      }
+    }
+    clamp(b);
+  }
+}
+
+function updateBrainrots(dt){
+  for(const br of state.brainrots){
+    br.x += br.vx * dt * 40;
+    br.y += br.vy * dt * 40;
+    // bounce off walls roughly
+    if(br.x < 20 || br.x > gameCanvas.width - 20) br.vx *= -1;
+    if(br.y < 20 || br.y > gameCanvas.height - 20) br.vy *= -1;
+  }
+}
+
+/* -------------------- Player movement & actions -------------------- */
+const keys = {};
+window.addEventListener('keydown', e=>{ keys[e.key.toLowerCase()] = true; });
+window.addEventListener('keyup', e=>{ keys[e.key.toLowerCase()] = false; });
+
+function updatePlayer(dt){
+  const speed = 220;
+  if(keys['w']||keys['arrowup']) state.player.y -= speed * dt;
+  if(keys['s']||keys['arrowdown']) state.player.y += speed * dt;
+  if(keys['a']||keys['arrowleft']) state.player.x -= speed * dt;
+  if(keys['d']||keys['arrowright']) state.player.x += speed * dt;
+  clamp(state.player);
+}
+
+/* pickup/deliver/steal */
+function tryPickupNearest(){
+  const p = state.player; let nearest=null,nd=9999;
+  for(const br of state.brainrots){
+    const d = dist(p.x,p.y,br.x,br.y);
+    if(d < 30 + br.r && d < nd){ nd = d; nearest = br; }
+  }
+  if(nearest){
+    p.inventory.push(nearest);
+    const idx = state.brainrots.indexOf(nearest); if(idx!==-1) state.brainrots.splice(idx,1);
+    spawnParticles(nearest.x, nearest.y, nearest.rarity.glow || nearest.rarity.color, 18);
+    floatText(p.x, p.y, 'Picked: ' + nearest.rarity.name, '#bff');
+    updateInvUI();
+  }
+}
+
+function tryDeliverToBase(){
+  const base = state.bases[0];
+  const bx = base.x + base.w/2, by = base.y + base.h/2;
+  if(dist(state.player.x,state.player.y,bx,by) < 48){
+    for(const br of state.player.inventory){
+      base.stored.push(br); br.owner = state.player.name;
+      const baseValue = 10 * br.rarity.mul;
+      const rebBonus = 1 + state.player.rebirths * 0.05;
+      const gained = Math.floor(baseValue * rebBonus);
+      state.player.money += gained;
+      // nice float + particle
+      spawnParticles(br.x, br.y, br.rarity.glow || br.rarity.color, 14);
+      floatText(bx, by - 4, '+' + gained + ' Robo', '#bff');
+    }
+    state.player.inventory = [];
+    updateInvUI(); updateMoneyUI();
+    saveState();
+  } else {
+    floatText(state.player.x, state.player.y, 'Go to your base to deliver', '#f88', 900);
+  }
+}
+
+function checkSteals(){
+  for(const b of state.bots){
+    if(b.inventory && b.inventory.length > 0){
+      if(dist(b.x,b.y,state.player.x,state.player.y) < 30){
+        if(Math.random() < 0.5){
+          const stolen = b.inventory.pop();
+          state.player.inventory.push(stolen);
+          floatText(state.player.x, state.player.y, 'Stole ' + stolen.rarity.name, '#ffd');
+          updateInvUI();
+        } else {
+          b.x += Math.random()*40-20; b.y += Math.random()*40-20;
+          floatText(b.x, b.y, 'Failed!', '#f66', 700);
+        }
+      }
+    }
+  }
+}
+
+/* -------------------- Helpers -------------------- */
+function dist(x1,y1,x2,y2){ return Math.hypot(x2-x1,y2-y1); }
+function findNearestBrainrot(x,y,maxD){
+  let best=null,bd=maxD;
+  for(const br of state.brainrots){ const d = dist(x,y,br.x,br.y); if(d < bd){ bd = d; best = br; } }
+  return best;
+}
+function moveTowards(o,tx,ty,speed){ const dx=tx-o.x, dy=ty-o.y; const d=Math.hypot(dx,dy); if(d<1) return; o.x += (dx/d)*speed; o.y += (dy/d)*speed; }
+
+/* -------------------- UI wiring & modals -------------------- */
+const moneyDisplay = document.getElementById('moneyDisplay');
+const invCount = document.getElementById('invCount');
+const rebirthCount = document.getElementById('rebirthCount') || document.getElementById('rebirthCount');
+function updateMoneyUI(){ moneyDisplay.innerText = 'Robo: ' + state.player.money.toLocaleString(); }
+function updateInvUI(){ invCount.innerText = state.player.inventory.length; }
+function updateRebirthUI(){ document.getElementById('rebirthCount').innerText = 'Rebirths: ' + (state.player.rebirths||0); }
+
+/* shop */
+const shopItems = [
+  {id:'pack_small', name:'Small Robo Pack', price:200, effect: p=> p.money += 200},
+  {id:'bag', name:'Better Bag (cosmetic)', price:2000, effect: p=> {}},
+  {id:'collector', name:'Auto Collector (demo)', price:12000, effect: p=> {}}
+];
+function renderShop(){
+  const cont = document.getElementById('shopItems'); cont.innerHTML = '';
+  for(const it of shopItems){
+    const row = document.createElement('div'); row.className = 'shop-row';
+    row.innerHTML = `<div><strong>${it.name}</strong><div class="small">Price: ${it.price} Robo</div></div><div><button class="btn">Buy</button></div>`;
+    row.querySelector('button').onclick = ()=>{
+      if(state.player.money >= it.price){ state.player.money -= it.price; it.effect(state.player); updateMoneyUI(); saveState(); floatText(state.player.x, state.player.y, 'Bought '+it.name, '#bff'); }
+      else floatText(state.player.x, state.player.y, 'Not enough Robo', '#f88');
+    };
+    cont.appendChild(row);
+  }
+}
+
+/* modal helpers */
+function showModal(html){
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `<div class="modal-backdrop"><div class="modal">${html}</div></div>`;
+  root.querySelector('.modal-backdrop').addEventListener('click', (e)=>{ if(e.target.classList.contains('modal-backdrop')) root.innerHTML=''; });
+}
+function closeModal(){ document.getElementById('modalRoot').innerHTML = ''; }
+
+/* -------------------- Buttons -------------------- */
+document.getElementById('openShopBtn').onclick = ()=> { showModal(`<h3>Shop</h3><div id="modalShopItems"></div><div style="text-align:right;margin-top:12px"><button class="btn" onclick="document.getElementById('modalRoot').innerHTML='';">Close</button></div>`); // render inside modal
+  setTimeout(()=>{ const ms = document.getElementById('modalShopItems'); ms.innerHTML=''; shopItems.forEach(it=>{ const div=document.createElement('div'); div.style.display='flex'; div.style.justifyContent='space-between'; div.style.marginBottom='8px'; div.innerHTML = `<div><strong>${it.name}</strong><div class="small">Price: ${it.price}</div></div><div><button class="btn">Buy</button></div>`; div.querySelector('button').onclick=()=>{ if(state.player.money>=it.price){ state.player.money-=it.price; it.effect(state.player); updateMoneyUI(); saveState(); closeModal(); } else alert('Not enough Robo'); }; ms.appendChild(div); }); },20);
+};
+document.getElementById('openRebirthBtn').onclick = ()=> { showModal(`<h3>Rebirth</h3><p class="small">Reset progress for permanent multiplier. Cost: 1,000,000 Robo.</p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" id="doRebirth">Rebirth</button><button class="btn" onclick="document.getElementById('modalRoot').innerHTML=''">Cancel</button></div>`); setTimeout(()=>{ document.getElementById('doRebirth').onclick = ()=>{ const cost=1_000_000; if(state.player.money>=cost){ state.player.money=0; state.player.rebirths++; state.spawnRate = Math.max(600, state.spawnRate - 60); updateMoneyUI(); updateRebirthUI(); saveState(); closeModal(); alert('Rebirth successful!'); } else alert('Not enough Robo'); }; },10); };
+document.getElementById('openPrivateBtn').onclick = ()=> { showModal(`<h3>Private Server</h3><p class="small">This is a UI-only private toggle for the prototype. For real private servers you must run the multiplayer server.</p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" id="togglePrivate">Toggle</button><button class="btn" onclick="document.getElementById('modalRoot').innerHTML=''">Close</button></div>`); setTimeout(()=>{ document.getElementById('togglePrivate').onclick = ()=>{ state.privateMode = !state.privateMode; document.getElementById('psMode').innerText = state.privateMode ? 'Private' : 'Public'; closeModal(); } },10); };
+
+/* admin */
+document.getElementById('buyAdminBtn').onclick = ()=>{
+  if(state.adminUnlocked){ alert('Admin already unlocked'); return; }
+  if(state.player.money >= CONFIG.adminCost){ state.player.money -= CONFIG.adminCost; state.adminUnlocked = true; document.getElementById('adminPanel').style.display='block'; updateMoneyUI(); saveState(); alert('Admin unlocked'); } else alert('Not enough Robo');
+};
+document.getElementById('spawnFaster').onclick = ()=> { state.spawnRate = Math.max(300, state.spawnRate - 200); alert('Spawn rate faster'); };
+document.getElementById('spawnSlower').onclick = ()=> { state.spawnRate += 200; alert('Spawn rate slower'); };
+
+/* private toggle */
+document.getElementById('privateToggleBtn').onclick = ()=> { state.privateMode = !state.privateMode; document.getElementById('psMode').innerText = state.privateMode ? 'Private' : 'Public'; };
+
+/* intro controls */
+document.getElementById('howBtn').onclick = ()=> alert('WASD / Arrows to move\nClick or F to pick up nearby Brainrots\nE to deliver to your base\nTouch bots carrying Brainrots to attempt to steal');
+document.getElementById('startBtn').onclick = ()=> {
+  const intro = document.getElementById('intro');
+  document.getElementById('introCard').classList.add('fadeOut');
+  // small hero animation: spawn particles and then remove overlay
+  spawnParticles(gameCanvas.width/2, gameCanvas.height/2, 'rgba(87,243,199,0.25)', 80);
+  setTimeout(()=> intro.style.display = 'none', 620);
+  startGame();
+};
+
+/* quick keyboard actions */
+window.addEventListener('keydown', (e)=> {
+  if(e.key.toLowerCase()==='f') tryPickupNearest();
+  if(e.key.toLowerCase()==='e') tryDeliverToBase();
+});
+
+/* -------------------- Loop & spawn scheduling -------------------- */
+let last = performance.now();
+let lastSpawn = performance.now();
+function mainLoop(ts){
+  const dt = ts - last; last = ts;
+
+  updatePlayer(dt/1000);
+  updateBots(dt/1000);
+  updateBrainrots(dt/1000);
+  checkSteals();
+  draw(dt);
+  drawParticles(dt);
+  requestAnimationFrame(mainLoop);
+}
+
+/* spawn scheduling */
+function scheduleSpawn(){
+  spawnBrainrot();
+  setTimeout(scheduleSpawn, state.spawnRate + Math.random()*400 - 200);
+}
+
+/* -------------------- Persistence -------------------- */
+function saveState(){ localStorage.setItem('takeabr_v2', JSON.stringify({player: state.player, spawnRate: state.spawnRate, adminUnlocked: state.adminUnlocked})); }
+function loadState(){ try{ const s = JSON.parse(localStorage.getItem('takeabr_v2')||'null'); if(s){ state.player = Object.assign(state.player, s.player); state.spawnRate = s.spawnRate || state.spawnRate; state.adminUnlocked = s.adminUnlocked || false; if(state.adminUnlocked) document.getElementById('adminPanel').style.display='block'; updateMoneyUI(); updateInvUI(); updateRebirthUI(); } }catch(e){} }
+setInterval(saveState, 5000);
+
+/* -------------------- Utility UI updates -------------------- */
+function updateHUDs(){ updateMoneyUI(); updateInvUI(); updateRebirthUI(); }
+setInterval(updateHUDs, 1000);
+
+/* -------------------- Init: spawn a few and start -------------------- */
+for(let i=0;i<8;i++) spawnBrainrot();
+renderShop();
+loadState();
+updateHUDs();
+
+/* start loop after intro dismissed or immediately if overlay removed */
+function startGame(){
+  if(!window.started){
+    scheduleSpawn();
+    last = performance.now();
+    requestAnimationFrame(mainLoop);
+    window.started = true;
+  }
+}
+
+/* initial binding for shop panel on right (non-modal) */
+document.addEventListener('DOMContentLoaded', ()=> renderShop());
+
+/* helper: player auto pickup near clicked brainrot using click on canvas */
+gameCanvas.addEventListener('click', (ev)=>{
+  const rect = gameCanvas.getBoundingClientRect();
+  const mx = (ev.clientX - rect.left) * (gameCanvas.width / rect.width);
+  const my = (ev.clientY - rect.top) * (gameCanvas.height / rect.height);
+  // attempt to pick nearest br
+  let nearest=null, nd=9999;
+  for(const br of state.brainrots){
+    const d = dist(mx,my,br.x,br.y);
+    if(d < 40 && d < nd){ nd = d; nearest = br; }
+  }
+  if(nearest){
+    state.player.inventory.push(nearest);
+    const idx = state.brainrots.indexOf(nearest); if(idx!==-1) state.brainrots.splice(idx,1);
+    spawnParticles(nearest.x, nearest.y, nearest.rarity.glow || nearest.rarity.color, 18);
+    floatText(state.player.x, state.player.y, 'Picked: ' + nearest.rarity.name, '#bff');
+    updateInvUI();
+  }
+});
+
+/* -------------------- Small audio feedback (WebAudio beeps) -------------------- */
+const audioCtx = (typeof AudioContext !== 'undefined') ? new AudioContext() : null;
+function beep(freq=440,dur=0.06,vol=0.02){
+  if(!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.value = freq; g.gain.value = vol;
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(); setTimeout(()=>{ o.stop(); g.disconnect(); }, dur*1000);
+}
+
+/* spawn particle + audio when brainrot added interactively */
+const origSpawnBrainrot = spawnBrainrot;
+spawnBrainrot = function(){
+  origSpawnBrainrot();
+  beep(440 + Math.random()*120, 0.06, 0.02);
+};
+
+/* -------------------- Start if user closes intro by other means -------------------- */
+document.getElementById('intro').addEventListener('click', (e)=>{ /* keep overlay interactive */ });
+
+/* save before leaving */
+window.addEventListener('beforeunload', ()=> saveState());
+
+</script>
+</body>
+</html>
